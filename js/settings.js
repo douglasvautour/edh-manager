@@ -1,10 +1,9 @@
 // Settings: card data, backup & restore, collection import/export, undo history, statistics.
 import { h, clear, icon, topBar, openSheet, toast, nav, segmented, chip, pips, confirmSheet, shareOrDownload, pickFile, fmt } from './ui.js';
 import { D, getPrint, IDENTITIES, mask, setName } from './cards.js';
-import { state as user, act, on, undo, setStatusRaw, STATUS_LABEL, markDirty, emit } from './store.js';
+import { state as user, act, on, undo, setStatusRaw, getStatus, STATUS_LABEL, markDirty, emit } from './store.js';
 import { parseAny, resolveEntries, collectionCSV, collectionText, backupJSON } from './io.js';
 import { CardBrowser } from './browser.js';
-import { showMissing } from './decks.js';
 import { startDownload } from './app.js';
 
 const ago = t => {
@@ -44,6 +43,7 @@ export function openSettings() {
       h('div', { class: 'card-box' },
         h('div', { class: 'btn-row' },
           h('button', { class: 'btn', onclick: openImportCollection }, 'Import cards…'),
+          user.settings.lastImport ? h('button', { class: 'btn', onclick: () => showImportReport(user.settings.lastImport) }, 'Last import results') : null,
           h('button', { class: 'btn', onclick: () => shareOrDownload('edh-collection.csv', collectionCSV(['c']), 'text/csv') }, 'Export collection (CSV)'),
           h('button', { class: 'btn', onclick: () => shareOrDownload('edh-wishlist.csv', collectionCSV(['w']), 'text/csv') }, 'Export wishlist (CSV)'),
           h('button', { class: 'btn', onclick: () => shareOrDownload('edh-collection.txt', collectionText(['c'])) }, 'Export collection (text list)'))));
@@ -110,27 +110,92 @@ async function doRestore() {
 
 function openImportCollection() {
   openSheet((body, s) => {
-    let as = 'c';
-    const ta = h('textarea', { rows: 9, placeholder: '1 Sol Ring (C21) 263\n1 Lightning Bolt (4ED) 208\n\n…or paste a CSV from Moxfield, Archidekt or ManaBox' });
+    let as = 'c', fileText = null;
+    const ta = h('textarea', { rows: 8, placeholder: '1 Sol Ring (C21) 263\n1 Lightning Bolt (4ED) 208\n\n…or paste a CSV from Moxfield, Archidekt, ManaBox or Lion’s Eye' });
+    const fileLabel = h('p', { class: 'muted' });
     const status = h('p', { class: 'muted' });
+    const btn = h('button', { class: 'btn primary block' }, 'Import');
     body.append(h('h2', { class: 'sheet-title' }, 'Import cards'),
-      h('p', { class: 'muted' }, 'Each line or row marks that exact printing (set and collector number). Lines with only a name use the newest printing. A Language column fetches that language’s printing from Scryfall.'),
-      h('label', { class: 'field' }, h('span', null, 'Paste a list or CSV'), ta),
-      h('button', { class: 'btn block', onclick: async () => { const f = await pickFile('.csv,.txt,text/*'); if (f) ta.value = f.text; } }, 'Choose a file…'),
-      h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Mark as'), segmented([['c', 'Collection'], ['w', 'Wishlist']], as, v => { as = v; })),
-      status,
-      h('button', { class: 'btn primary block', onclick: async () => {
-        const entries = parseAny(ta.value);
-        if (!entries.length) { status.textContent = 'No cards found in that text.'; return; }
-        status.textContent = 'Matching cards…';
-        const r = await resolveEntries(entries, (i, n) => { status.textContent = `Matching cards… ${i} of ${n}`; });
-        const ids = [...new Set(r.found.map(x => x.p.id))];
-        act(`Imported ${ids.length} cards as ${STATUS_LABEL[as]}`, { ids }, () => ids.forEach(id => setStatusRaw(id, as)));
-        s.close();
-        toast(`Imported ${fmt(ids.length)} cards${r.fetched ? ` (${r.fetched} fetched from Scryfall)` : ''}`);
-        if (r.missing.length) showMissing(r.missing);
-      } }, 'Import'));
+      h('p', { class: 'muted' }, 'Each row marks that exact printing. Cards already marked Collection or Wishlist are left as they are, so you can import the same file again safely.'),
+      h('button', { class: 'btn block', onclick: async () => {
+        const f = await pickFile('.csv,.txt,text/*');
+        if (!f) return;
+        fileText = f.text;
+        const n = parseAny(f.text).length;
+        fileLabel.textContent = `${f.name} · ${fmt(n)} ${n === 1 ? 'row' : 'rows'}`;
+        ta.value = ''; ta.disabled = true;
+      } }, 'Choose a file…'),
+      fileLabel,
+      h('label', { class: 'field' }, h('span', null, 'Or paste a list or CSV'), ta),
+      h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Mark new cards as'), segmented([['c', 'Collection'], ['w', 'Wishlist']], as, v => { as = v; })),
+      status, btn);
+    btn.onclick = async () => {
+      const entries = parseAny(fileText || ta.value);
+      if (!entries.length) { status.textContent = 'No cards found in that text.'; return; }
+      btn.disabled = true;
+      status.textContent = 'Matching cards…';
+      const r = await resolveEntries(entries, (i, n) => { status.textContent = `Matching cards… ${fmt(i)} of ${fmt(n)}`; });
+      const want = new Map(); // id -> status
+      for (const { p, e } of r.found) if (!want.has(p.id)) want.set(p.id, e.wish ? 'w' : as);
+      const added = [], already = [];
+      for (const [id, st] of want) (getStatus(id) === 'n' ? added : already).push([id, st]);
+      if (added.length) act(`Imported ${added.length} cards`, { ids: added.map(x => x[0]) }, () => added.forEach(([id, st]) => setStatusRaw(id, st)));
+      // Real cards marked by mistake by the earlier importer (a token with the same name)
+      const suspects = [...new Set(r.suspects.map(p => p.id))].filter(id => getStatus(id) === 'c' && !want.has(id));
+      const report = {
+        time: Date.now(), rows: entries.length, added: added.length, already: already.length, fetched: r.fetched,
+        skipped: r.skipped.map(x => ({ line: x.e.line || x.e.name, kind: x.kind })),
+        missing: r.missing.map(e => e.line || e.name),
+        suspects,
+      };
+      user.settings.lastImport = report;
+      markDirty('settings');
+      s.close();
+      showImportReport(report);
+    };
   }, { tall: true });
+}
+
+export function showImportReport(rep) {
+  let unsub;
+  openSheet(body => {
+    const render = () => {
+      clear(body);
+      const list = (items, fmtItem) => h('div', { class: 'missing-list' }, items.slice(0, 300).map(x => h('div', null, fmtItem(x))), items.length > 300 ? h('div', null, `…and ${items.length - 300} more`) : null);
+      body.append(h('h2', { class: 'sheet-title' }, 'Import results'),
+        h('p', { class: 'muted' }, `${fmt(rep.rows)} rows · ${new Date(rep.time).toLocaleString()}`),
+        h('div', { class: 'list-row static' }, h('span', { class: 'grow' }, 'Added'), h('strong', null, fmt(rep.added))),
+        h('div', { class: 'list-row static' }, h('span', { class: 'grow' }, 'Already in your list (left unchanged)'), h('strong', null, fmt(rep.already))));
+      if (rep.skipped.length) {
+        const kinds = {};
+        rep.skipped.forEach(x => { kinds[x.kind] = (kinds[x.kind] || 0) + 1; });
+        const det = h('details', { class: 'report-details' },
+          h('summary', null, h('span', { class: 'grow' }, 'Skipped: ' + Object.entries(kinds).map(([k, n]) => `${n} ${k.toLowerCase()}${n === 1 ? '' : 's'}`).join(', ')), h('strong', null, fmt(rep.skipped.length))),
+          h('p', { class: 'muted' }, 'EDH Manager tracks cards you can put in a deck, so tokens, emblems and art cards aren’t added.'),
+          list(rep.skipped, x => `${x.line} — ${x.kind}`));
+        body.append(det);
+      }
+      if (rep.missing.length) {
+        body.append(h('details', { class: 'report-details', open: true },
+          h('summary', null, h('span', { class: 'grow' }, 'Not found'), h('strong', null, fmt(rep.missing.length))),
+          h('p', { class: 'muted' }, 'These couldn’t be matched. Check the set code and collector number, or your connection if the file uses Scryfall IDs.'),
+          list(rep.missing, x => x)));
+      }
+      const live = (rep.suspects || []).filter(id => getStatus(id) === 'c');
+      if (live.length) {
+        body.append(h('div', { class: 'card-box warn-box' },
+          h('p', null, h('strong', null, `${live.length} ${live.length === 1 ? 'card was' : 'cards were'} probably marked by mistake`)),
+          h('p', { class: 'muted' }, 'An earlier version of the importer matched tokens to real cards with the same name. These printings are marked Collection but aren’t in this file:'),
+          list(live, id => { const p = getPrint(id); return p ? `${p.O.n} (${p.s.toUpperCase()}) ${p.cn}` : id; }),
+          h('button', { class: 'btn block', onclick: () => {
+            act(`Unmarked ${live.length} mistaken cards`, { ids: live }, () => live.forEach(id => setStatusRaw(id, 'n')));
+            toast(`Set ${live.length} cards back to None`);
+          } }, live.length === 1 ? 'Set it back to None' : `Set these ${live.length} back to None`)));
+      }
+    };
+    render();
+    unsub = on(render);
+  }, { tall: true, onClose: () => unsub && unsub() });
 }
 
 // ---------- Statistics ----------

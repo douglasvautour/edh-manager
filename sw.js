@@ -1,5 +1,5 @@
 // Service worker: keeps the app working offline and saves card images as you view them.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = 'edhm-shell-' + VERSION;
 const IMAGES = 'edhm-images';
 const MAX_IMAGES = 3000;

@@ -341,3 +341,9 @@ a { color: var(--accent); }
   .scroller { padding-left: 24px; padding-right: 24px; }
   .search-row, .active-chips { padding-left: 24px; padding-right: 24px; }
 }
+.report-details { border-bottom: 1px solid var(--line); padding: 4px 0 8px; }
+.report-details summary { padding: 0 4px; display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.report-details .missing-list { max-height: 260px; overflow-y: auto; background: var(--soft); border-radius: 8px; padding: 8px; }
+.warn-box { margin-top: 14px; border-color: #f0c77a; background: #fffaf0; }
+.warn-box .missing-list { max-height: 200px; overflow-y: auto; }
+textarea:disabled { opacity: .5; }

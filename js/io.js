@@ -1,6 +1,6 @@
 // Import / export of collections and deck lists.
 import { D, getPrint, addFetchedCard, defaultPrintForOracle, setName } from './cards.js';
-import { state as user, STATUS_LABEL } from './store.js';
+import { state as user, STATUS_LABEL, saveExtra } from './store.js';
 
 const API = 'https://api.scryfall.com';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -85,7 +85,8 @@ export function parseCSV(text) {
   const iName = col('name', 'card name', 'card');
   const iSet = col('set code', 'edition code', 'set', 'edition', 'setcode');
   const iCn = col('collector number', 'collector_number', 'card number', 'number', 'cn');
-  const iLang = col('language', 'lang');
+  const iLang = col('language', 'language code', 'lang');
+  const iWish = col('wish list', 'wishlist', 'wish');
   const iQty = col('count', 'quantity', 'qty');
   const iStatus = col('status');
   return rows.slice(1).map(r => {
@@ -94,7 +95,9 @@ export function parseCSV(text) {
     if (set.length > 6) set = ''; // a set name rather than a code
     return {
       id: g(iId), name: g(iName), set, cn: g(iCn), lang: langCode(g(iLang)),
-      q: parseInt(g(iQty), 10) || 1, status: g(iStatus).toLowerCase(), section: 'main', line: r.join(', '),
+      q: parseInt(g(iQty), 10) || 1, status: g(iStatus).toLowerCase(), section: 'main',
+      wish: /^(true|yes|1)$/i.test(g(iWish)),
+      line: [g(iName), g(iSet).toUpperCase(), g(iCn)].filter(Boolean).join(' · '),
     };
   }).filter(e => e.id || e.name);
 }
@@ -109,35 +112,66 @@ async function apiCard(path) {
   return r.json();
 }
 
+// Kinds of Scryfall objects EDH Manager doesn't track (they can't go in a deck).
+function skipKind(c) {
+  if (!c) return null;
+  if (c.layout === 'emblem' || /\bEmblem\b/.test(c.type_line || '')) return 'Emblem';
+  if (c.layout === 'token' || c.layout === 'double_faced_token' || c.set_type === 'token') return 'Token';
+  if (c.layout === 'art_series') return 'Art card';
+  if (c.digital) return 'Digital-only card';
+  return 'Not a playable card';
+}
+
+// Returns { found: [{p, e}], missing: [e], skipped: [{e, kind}], suspects: [print], fetched }
 export async function resolveEntries(entries, onProgress) {
-  const found = [], missing = [];
+  const found = [], missing = [], skipped = [], suspects = [];
   let fetched = 0;
+  if (!user.extra.skipped) user.extra.skipped = {};
+  const known = user.extra.skipped; // Scryfall id -> kind, so re-imports don't look them up again
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i];
-    let p = null;
+    let p = null, skip = null;
     try {
       if (e.id) {
         p = D.byId.get(e.id) || null;
-        if (!p) { const c = await apiCard('/cards/' + encodeURIComponent(e.id)); if (c) { p = addFetchedCard(c); if (p) fetched++; } }
+        if (!p && known[e.id]) skip = known[e.id];
+        if (!p && !skip) {
+          const c = await apiCard('/cards/' + encodeURIComponent(e.id));
+          if (c) {
+            p = addFetchedCard(c);
+            if (p) fetched++;
+            else { skip = skipKind(c); known[e.id] = skip; saveExtra(); }
+          }
+        }
       }
-      if (!p && e.set && e.cn) {
+      if (!p && !skip && e.set && e.cn) {
         const lang = e.lang && e.lang !== 'en' ? e.lang : 'en';
         p = D.byKey.get(`${e.set}|${e.cn}|${lang}`) || null;
         if (!p && lang !== 'en') {
           const c = await apiCard(`/cards/${encodeURIComponent(e.set)}/${encodeURIComponent(e.cn)}/${lang}`);
-          if (c) { p = addFetchedCard(c); if (p) fetched++; }
+          if (c) { p = addFetchedCard(c); if (p) fetched++; else skip = skipKind(c); }
         }
-        if (!p && lang !== 'en') p = D.byKey.get(`${e.set}|${e.cn}|en`) || null;
+        if (!p && !skip && lang !== 'en') p = D.byKey.get(`${e.set}|${e.cn}|en`) || null;
       }
-      if (!p && e.name) {
+      // Only fall back to the name when the line gives no exact printing,
+      // so a token named like a real card never marks that real card.
+      if (!p && !skip && e.name && !(e.set && e.cn) && !e.id) {
         const oi = D.byName.get(e.name.toLowerCase());
         if (oi !== undefined) p = defaultPrintForOracle(oi, e.set) || defaultPrintForOracle(oi);
       }
+      // What the earlier version of the importer would have wrongly matched for this skipped row
+      if (skip && e.name) {
+        const oi = D.byName.get(e.name.toLowerCase());
+        const wrong = oi !== undefined ? (defaultPrintForOracle(oi, e.set) || defaultPrintForOracle(oi)) : null;
+        if (wrong) suspects.push(wrong);
+      }
     } catch (err) { console.warn('Resolve failed', e, err); }
-    if (p) found.push({ p, e }); else missing.push(e);
+    if (p) found.push({ p, e });
+    else if (skip) skipped.push({ e, kind: skip });
+    else missing.push(e);
     if (onProgress && i % 25 === 0) onProgress(i + 1, entries.length);
   }
-  return { found, missing, fetched };
+  return { found, missing, skipped, suspects, fetched };
 }
 
 // ---- Exports ----
