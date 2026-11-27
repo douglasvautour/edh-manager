@@ -20,6 +20,12 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 body {
   font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   -webkit-text-size-adjust: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent;
+  /* App-like: interface text isn't selectable, so long presses never start a text selection. */
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+/* Places where copying text is useful */
+input, textarea, .card-info, .info-table td, .missing-list, .history .grow {
+  -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
 }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 button:disabled { opacity: .4; cursor: default; }
@@ -353,3 +359,4 @@ textarea:disabled { opacity: .5; }
 }
 .update-banner { display: flex; align-items: center; gap: 8px; padding: calc(8px + var(--safe-t)) 12px 8px; background: #eef3ff; font-size: 14px; flex: none; }
 .refresh-hint { font-size: 14px; padding: 4px 0; white-space: nowrap; }
+.sheet-backdrop.awaiting-release, .sheet-backdrop.awaiting-release * { pointer-events: none !important; }

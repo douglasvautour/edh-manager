@@ -119,8 +119,28 @@ export function chip(label, on, onclick, cls = '') {
 
 // ---- Bottom sheets ----
 const sheetStack = [];
+// Track whether a finger (or mouse button) is currently down, so a sheet opened by a long press
+// ignores that same touch until it's lifted (otherwise iOS starts selecting text in the sheet).
+let pointersDown = 0;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', () => { pointersDown++; }, true);
+  const up = () => { pointersDown = Math.max(0, pointersDown - 1); };
+  ['pointerup', 'pointercancel'].forEach(ev => window.addEventListener(ev, up, true));
+  window.addEventListener('touchend', e => { if (!e.touches.length) pointersDown = 0; }, true);
+  window.addEventListener('blur', () => { pointersDown = 0; });
+}
 export function openSheet(build, opts = {}) {
   const backdrop = h('div', { class: 'sheet-backdrop' });
+  if (pointersDown > 0) {
+    backdrop.classList.add('awaiting-release');
+    const release = () => {
+      setTimeout(() => backdrop.classList.remove('awaiting-release'), 60);
+      ['pointerup', 'pointercancel', 'touchend', 'touchcancel'].forEach(ev => window.removeEventListener(ev, release, true));
+      clearTimeout(fallback);
+    };
+    const fallback = setTimeout(release, 4000);
+    ['pointerup', 'pointercancel', 'touchend', 'touchcancel'].forEach(ev => window.addEventListener(ev, release, true));
+  }
   const panel = h('div', { class: 'sheet' + (opts.tall ? ' tall' : ''), role: 'dialog', 'aria-modal': 'true' });
   const api = {
     close() {
