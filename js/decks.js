@@ -9,6 +9,7 @@ import { CardBrowser } from './browser.js';
 import { openCardDetail, openActionSheet } from './pages.js';
 import { openSettings } from './settings.js';
 import { parseAny, resolveEntries, deckText } from './io.js';
+import { openPlaytest } from './playtest.js';
 
 // ---------- Deck operations (all undoable) ----------
 const touch = d => { d.updated = Date.now(); };
@@ -136,7 +137,8 @@ export function openDeck(deckId, focusName = false) {
     header.append(statsPanel(d), commanderArea(d), basicsRow(d));
   };
   browser = new CardBrowser({
-    deckId, back: () => nav.pop(), titleEl: nameInput, cls: 'deck-browser',
+    deckId, back: () => nav.pop(), cls: 'deck-browser',
+    titleEl: h('div', { class: 'deck-title' }, iconButton('playtest', 'Playtest this deck', () => openPlaytest(deckId), 'playtest-btn'), nameInput),
     extraRight: [iconButton('more', 'Deck options', () => deckMenu(deckId))],
     onRefresh: renderHeader,
     onGenericTap: () => openBasics(deckId),

@@ -1,6 +1,14 @@
 // DOM helpers, icons, sheets, toasts, navigation stacks, mana symbols.
 import { undo } from './store.js';
 
+// Let append/prepend skip empty values (null/undefined/false) instead of writing "null" into the page.
+for (const proto of [Element.prototype, DocumentFragment.prototype]) {
+  for (const name of ['append', 'prepend']) {
+    const native = proto[name];
+    proto[name] = function (...nodes) { return native.apply(this, nodes.filter(n => n != null && n !== false)); };
+  }
+}
+
 export function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
   if (attrs) for (const [k, v] of Object.entries(attrs)) {
@@ -53,6 +61,8 @@ const ICONS = {
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
   minus: '<path d="M5 12h14"/>',
   chevron: '<path d="M9 5l7 7-7 7"/>',
+  playtest: '<rect x="2.5" y="7" width="9" height="13" rx="1.5" transform="rotate(-12 7 13.5)"/><rect x="8" y="4" width="9" height="13" rx="1.5"/><path d="M11.5 8.5v5l4-2.5z" fill="currentColor" stroke="none"/>',
+  shuffle: '<path d="M3 7h3.5c2 0 3.2 1 4.3 2.6l2.4 3.8C14.3 15 15.5 16 17.5 16H21M18 13l3 3-3 3M3 16h3.5c1.3 0 2.2-.4 3-1.1M13.5 8.1c.8-.7 1.7-1.1 3-1.1H21M18 4l3 3-3 3"/>',
 };
 export function icon(name, cls = '') {
   const span = document.createElement('span');

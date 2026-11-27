@@ -360,3 +360,21 @@ textarea:disabled { opacity: .5; }
 .update-banner { display: flex; align-items: center; gap: 8px; padding: calc(8px + var(--safe-t)) 12px 8px; background: #eef3ff; font-size: 14px; flex: none; }
 .refresh-hint { font-size: 14px; padding: 4px 0; white-space: nowrap; }
 .sheet-backdrop.awaiting-release, .sheet-backdrop.awaiting-release * { pointer-events: none !important; }
+
+/* Playtest */
+.deck-title { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.deck-title .deck-name-input { flex: 1; }
+.playtest-btn { flex: none; color: var(--accent); }
+.playtest-btn .icon svg { width: 24px; height: 24px; }
+.pt-scroll { padding-bottom: 24px; }
+.pt-deck-name { margin: 4px 0 0; font-size: 20px; }
+.pt-info { margin: 0 0 10px; font-size: 14px; }
+.pt-hand { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pt-card { display: block; width: 100%; padding: 0; }
+.pt-card .tile-img { aspect-ratio: 488 / 680; width: 100%; }
+.pt-card .generic-name { font-size: 15px; }
+.pt-cmd-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pt-bar { flex: none; padding: 8px 12px; border-top: 1px solid var(--line); background: #fff; }
+.pt-bar .btn { margin: 0; min-height: 48px; font-size: 17px; }
+.pt-bar .icon svg { width: 20px; height: 20px; }
+@media (min-width: 700px) { .pt-hand { grid-template-columns: repeat(7, 1fr); } .pt-cmd-row { grid-template-columns: repeat(7, 1fr); } }
