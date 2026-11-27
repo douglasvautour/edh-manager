@@ -11,8 +11,18 @@
 //   l language (absent = English), pn printed name, a artist, f flavour text,
 //   b has back-face image, ni no image, g gatherer path, pr promo
 
-const SKIP_LAYOUTS = new Set(['art_series', 'token', 'double_faced_token', 'emblem', 'vanguard', 'scheme', 'planar']);
-const SKIP_SET_TYPES = new Set(['token', 'minigame']);
+// Version of the stored card data format. 2: includes tokens, emblems and art cards.
+export const DATA_VERSION = 2;
+
+// Collection-only kinds: tracked for your collection and set completion, never offered for decks.
+export const EXTRA_KINDS = { token: 'Token', emblem: 'Emblem', art: 'Art card', other: 'Other extra' };
+function extraKind(c) {
+  if (c.layout === 'emblem' || /\bEmblem\b/.test(c.type_line || '')) return 'emblem';
+  if (c.layout === 'token' || c.layout === 'double_faced_token' || c.set_type === 'token') return 'token';
+  if (c.layout === 'art_series') return 'art';
+  if (['vanguard', 'scheme', 'planar'].includes(c.layout) || c.set_type === 'minigame') return 'other';
+  return '';
+}
 const RARITY = { common: 'c', uncommon: 'u', rare: 'r', mythic: 'm', special: 's', bonus: 'b' };
 const NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const WUBRG = 'WUBRGC';
@@ -35,9 +45,11 @@ function partnerKind(text) {
 export function convertCard(c) {
   if (!c || c.object !== 'card') return null;
   if (c.digital) return null;
-  if (SKIP_LAYOUTS.has(c.layout) || SKIP_SET_TYPES.has(c.set_type)) return null;
+  const kind = extraKind(c);
   const faces = Array.isArray(c.card_faces) && c.card_faces.length ? c.card_faces : null;
-  const oid = c.oracle_id || (faces && faces[0].oracle_id);
+  const baseOid = c.oracle_id || (faces && faces[0].oracle_id);
+  // Extras get their own id space so they can never merge with a real card of the same name.
+  const oid = kind ? 'x:' + (baseOid || c.layout + ':' + c.name) : baseOid;
   if (!oid) return null;
 
   const joinFaces = (key, sep) => faces ? faces.map(f => f[key] || '').filter(Boolean).join(sep) : '';
@@ -71,7 +83,7 @@ export function convertCard(c) {
       return face;
     });
   }
-  if (/\bBasic\b/.test(frontType) && /\bLand\b/.test(frontType)) o.bs = 1;
+  if (!kind && /\bBasic\b/.test(frontType) && /\bLand\b/.test(frontType)) o.bs = 1;
   if (/A deck can have any number of cards named/i.test(text)) o.an = -1;
   else {
     const m = /A deck can have up to (\w+) cards named/i.exec(text);
@@ -80,7 +92,8 @@ export function convertCard(c) {
   const legendary = /\bLegendary\b/.test(frontType);
   // Local rule; replaced by Scryfall's own "is:commander" list when it can be fetched.
   o.cmd = ((legendary && /\bCreature\b/.test(frontType)) || /can be your commander/i.test(text)) ? 1 : 0;
-  const pk = partnerKind(text);
+  if (kind) { o.xo = kind; o.cmd = 0; }
+  const pk = kind ? '' : partnerKind(text);
   if (pk) o.pk = pk;
   if (/\bBackground\b/.test(frontType)) o.bg = 1;
   if (/Time Lord Doctor/.test(frontType)) o.doc = 1;

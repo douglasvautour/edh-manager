@@ -2,11 +2,12 @@
 import { h, clear, icon, iconButton, topBar, segmented, chip, openSheet, toast, nav, renderSymbols, renderRules, pips, symbolImg, fmt } from './ui.js';
 import {
   D, imageUrl, gathererUrl, scryfallUrl, displayName, setName, runQuery, makeFilter, TYPES, RARITIES, STATUSES,
-  COLOR_MODES, CMDR_OPTS, eligibility, getPrint, printsOf, addFetchedCard, maxCopies, copiesInDeck, deckEntry, deckIdentity, maskToStr,
+  COLOR_MODES, CMDR_OPTS, KIND_OPTS, eligibility, getPrint, printsOf, addFetchedCard, maxCopies, copiesInDeck, deckEntry, deckIdentity, maskToStr,
 } from './cards.js';
 import { state as user, on, getStatus, setStatus, STATUS_LABEL, getDeck } from './store.js';
 import { addToDeck, removeFromDeck, setQty, removeCommander } from './decks.js';
 import { LANG_NAMES } from './io.js';
+import { EXTRA_KINDS } from './convert.js';
 export { openSettings } from './settings.js';
 
 const RARITY_NAME = Object.fromEntries(RARITIES);
@@ -58,7 +59,7 @@ export function openCardDetail({ list, index, deckId }) {
         segmented([['c', 'Collection'], ['w', 'Wishlist'], ['n', 'None']], getStatus(p.id), v => setStatus(p.id, v, displayName(p)), 'status-seg')));
     }
     content.append(h('div', { class: 'detail-actions' },
-      h('button', { class: 'btn primary', onclick: () => openActionSheet(p, { deckId, list, index: i, fromDetail: true }) }, 'Add to deck…'),
+      o.xo ? null : h('button', { class: 'btn primary', onclick: () => openActionSheet(p, { deckId, list, index: i, fromDetail: true }) }, 'Add to deck…'),
       !p.generic ? h('a', { class: 'btn', href: gathererUrl(p), target: '_blank', rel: 'noopener' }, 'Gatherer ', icon('external')) : null,
       !p.generic ? h('a', { class: 'btn', href: scryfallUrl(p), target: '_blank', rel: 'noopener' }, 'Scryfall ', icon('external')) : null));
 
@@ -89,10 +90,13 @@ export function openCardDetail({ list, index, deckId }) {
       if (p.d) row('Released', p.d);
       row('Language', LANG_NAMES[p.l || 'en'] || p.l);
     }
-    row('Mana value', String(o.mv));
-    row('Colour identity', pips(o.ci));
-    row('Commander format', LEGAL_NAME[o.lg] || o.lg);
-    row('Can be your commander', o.cmd ? 'Yes' : 'No');
+    if (o.xo) row('Kind', `${EXTRA_KINDS[o.xo]} · collection only`);
+    else {
+      row('Mana value', String(o.mv));
+      row('Colour identity', pips(o.ci));
+      row('Commander format', LEGAL_NAME[o.lg] || o.lg);
+      row('Can be your commander', o.cmd ? 'Yes' : 'No');
+    }
     content.append(h('table', { class: 'info-table' }, h('tbody', null, rows)));
 
     // Other printings
@@ -175,6 +179,10 @@ export function openActionSheet(p, ctx = {}) {
       if (!p.generic) body.append(segmented([['c', 'Collection'], ['w', 'Wishlist'], ['n', 'None']], getStatus(p.id), v => setStatus(p.id, v, displayName(p)), 'status-seg'));
       if (!ctx.fromDetail) body.append(h('button', { class: 'btn block', onclick: () => { sheet.close(); openCardDetail({ list: ctx.list || [p], index: ctx.list ? ctx.index : 0, deckId: ctx.deckId }); } }, 'View details'));
 
+      if (o.xo) {
+        body.append(h('p', { class: 'muted' }, `${EXTRA_KINDS[o.xo]}s are tracked for your collection and set completion, but can’t go in a deck.`));
+        return;
+      }
       // Current deck (when opened from inside a deck)
       const cur = ctx.deckId ? getDeck(ctx.deckId) : null;
       if (cur) {
@@ -320,6 +328,8 @@ export function openFilterPage(browser) {
   const build = () => {
     clear(form);
     form.append(
+      browser.st.cardsOnly ? null : h('h3', { class: 'section-title' }, 'Show'),
+      browser.st.cardsOnly ? null : segmented(KIND_OPTS, f.kind, v => { f.kind = v; changed(); }, 'small wrap'),
       textField('Card name', 'name', 'Part of a name'),
       textField('Oracle text', 'text', 'e.g. draw a card'),
       h('h3', { class: 'section-title' }, 'Card type'),

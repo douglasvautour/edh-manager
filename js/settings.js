@@ -5,6 +5,7 @@ import { state as user, act, on, undo, setStatusRaw, getStatus, STATUS_LABEL, ma
 import { parseAny, resolveEntries, collectionCSV, collectionText, backupJSON } from './io.js';
 import { CardBrowser } from './browser.js';
 import { startDownload } from './app.js';
+import { APP_VERSION } from './version.js';
 
 const ago = t => {
   const s = Math.round((Date.now() - t) / 1000);
@@ -63,7 +64,7 @@ export function openSettings() {
 
     content.append(h('h3', { class: 'section-title' }, 'About'),
       h('div', { class: 'card-box' },
-        h('p', null, 'EDH Manager'),
+        h('p', null, h('strong', null, `EDH Manager · Version ${APP_VERSION}`)),
         h('p', { class: 'muted' }, 'Card data and images come from Scryfall (scryfall.com). EDH Manager is unofficial Fan Content permitted under the Wizards of the Coast Fan Content Policy. Not approved or endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.')));
   };
   render();
@@ -201,18 +202,19 @@ export function showImportReport(rep) {
 // ---------- Statistics ----------
 let chartStatuses = ['c', 'w', 'n'];
 function statsBlock() {
-  let owned = 0, wish = 0;
+  let owned = 0, wish = 0, extras = 0;
   const ownedOracles = new Set(), setsOwned = new Map();
   for (const [id, s] of user.collection) {
     const p = getPrint(id);
     if (!p) continue;
-    if (s === 'c') { owned++; ownedOracles.add(p.O.id); setsOwned.set(p.s, (setsOwned.get(p.s) || 0) + 1); }
+    if (s === 'c') { owned++; if (p.O.xo) extras++; else ownedOracles.add(p.O.id); setsOwned.set(p.s, (setsOwned.get(p.s) || 0) + 1); }
     else wish++;
   }
   const box = h('div', { class: 'card-box' },
     h('div', { class: 'stat-tiles' },
       tile(fmt(owned), 'Printings in collection'), tile(fmt(ownedOracles.size), 'Unique cards'),
       tile(fmt(wish), 'On wishlist'), tile(fmt(setsOwned.size), 'Sets started')),
+    extras ? h('p', { class: 'muted small' }, `Printings in collection include ${fmt(extras)} ${extras === 1 ? "token, emblem or art card" : "tokens, emblems and art cards"}.`) : null,
     h('button', { class: 'list-row', onclick: () => openSetCompletion(setsOwned) }, h('span', { class: 'grow' }, 'Set completion'), icon('chevron')));
 
   // Commanders by colour identity

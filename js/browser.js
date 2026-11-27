@@ -1,7 +1,8 @@
 // The card browser: search bar, sort/filter, active-filter chips and a virtualised grid.
 // Used for the card database, a deck's card list and the commander picker, so they all behave alike.
 import { h, clear, icon, iconButton, topBar, segmented, fmt } from './ui.js';
-import { D, runQuery, makeFilter, getPrint, imageUrl, costActive, setName, RARITIES, STATUSES, CMDR_OPTS, COLOR_MODES, inDeck } from './cards.js';
+import { D, runQuery, makeFilter, getPrint, imageUrl, costActive, setName, RARITIES, STATUSES, CMDR_OPTS, COLOR_MODES, KIND_OPTS, inDeck } from './cards.js';
+import { EXTRA_KINDS } from './convert.js';
 import { on, getStatus, nextStatus, setStatus, STATUS_LABEL, getDeck } from './store.js';
 import { openCardDetail, openActionSheet, openSortPage, openFilterPage, openSettings } from './pages.js';
 
@@ -12,7 +13,7 @@ const GAP = 8;
 export class CardBrowser {
   constructor(opts) {
     this.o = opts;
-    this.st = { q: '', sort: { key: 'default', dir: 1 }, f: makeFilter(), scope: opts.deckId ? 'deck' : 'all' };
+    this.st = { q: '', sort: { key: 'default', dir: 1 }, f: makeFilter(), scope: opts.deckId ? 'deck' : 'all', cardsOnly: !!(opts.deckId || opts.lock) };
     if (opts.presetFilter) Object.assign(this.st.f, opts.presetFilter);
     this.items = [];
     this.tiles = new Map();
@@ -156,6 +157,7 @@ export class CardBrowser {
       img,
       qty > 1 ? h('span', { class: 'qty-badge' }, '×' + qty) : null,
       markInDeck ? h('span', { class: 'indeck-badge' }, 'In deck') : null,
+      p.O.xo ? h('span', { class: 'kind-badge' }, EXTRA_KINDS[p.O.xo]) : null,
       h('div', { class: 'tile-meta' },
         h('span', { class: 'setcn' }, p.generic ? 'Basic' : `${p.s.toUpperCase()} · ${p.cn}${p.l ? ' · ' + p.l.toUpperCase() : ''}`),
         s ? h('button', { class: 'st st-' + s, 'aria-label': 'Status: ' + STATUS_LABEL[s] + '. Tap to change.' }, STATUS_LABEL[s]) : null));
@@ -239,6 +241,7 @@ export class CardBrowser {
     }
     if (f.mvMin !== '' || f.mvMax !== '') add(`MV ${f.mvMin === '' ? '0' : f.mvMin}–${f.mvMax === '' ? '∞' : f.mvMax}`, () => { f.mvMin = ''; f.mvMax = ''; });
     if (f.rarity.length) add(f.rarity.map(r => RARITIES.find(x => x[0] === r)[1]).join(', '), () => f.rarity = []);
+    if (f.kind !== 'all' && !this.st.cardsOnly) add(KIND_OPTS.find(k => k[0] === f.kind)[1], () => f.kind = 'all');
     if (f.status.length) add(f.status.map(s => STATUSES.find(x => x[0] === s)[1]).join(', '), () => f.status = []);
     const sortLabel = this.st.sort.key !== 'default' || this.st.sort.dir < 0;
     clear(this.chipsEl);

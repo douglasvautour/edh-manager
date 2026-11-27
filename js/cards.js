@@ -51,6 +51,7 @@ function indexPrint(p) {
 }
 
 function indexOracleName(o, i) {
+  if (o.xo) return; // tokens etc. never match a name in a list
   D.byName.set(o.nl, i);
   if (o.n.includes(' // ')) for (const part of o.n.split(' // ')) {
     const k = part.toLowerCase();
@@ -191,11 +192,12 @@ export function makeFilter() {
     name: '', text: '', types: [], typeMode: 'any', legendary: false, sub: '',
     sets: [], colors: [], colorMode: 'include', colorBasis: 'color', produced: [],
     cmdr: 'any', cost: { g: 0, W: 0, U: 0, B: 0, R: 0, G: 0, C: 0, X: 0 }, costMode: 'atleast',
-    mvMin: '', mvMax: '', rarity: [], status: [],
+    mvMin: '', mvMax: '', rarity: [], status: [], kind: 'all',
   };
 }
 export const TYPES = ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery'];
 export const RARITIES = [['c', 'Common'], ['u', 'Uncommon'], ['r', 'Rare'], ['m', 'Mythic'], ['s', 'Special'], ['b', 'Bonus']];
+export const KIND_OPTS = [['all', 'Everything'], ['cards', 'Cards only'], ['extras', 'Tokens, emblems & art cards']];
 export const STATUSES = [['c', 'Collection'], ['w', 'Wishlist'], ['n', 'None']];
 export const COLOR_MODES = [['exact', 'Exactly'], ['include', 'Including'], ['atmost', 'At most'], ['exclude', 'Excluding']];
 export const CMDR_OPTS = [['any', 'Any'], ['legal', 'Legal in Commander'], ['commander', 'Can be your commander'], ['notlegal', 'Not legal']];
@@ -237,7 +239,11 @@ export function buildTest(st, locked) {
   const mvMax = f.mvMax === '' ? null : Number(f.mvMax);
   const cache = new Int8Array(D.O.length + 16);
 
+  const cardsOnly = st.cardsOnly || f.kind === 'cards';
+  const extrasOnly = !st.cardsOnly && f.kind === 'extras';
   const oracleTest = o => {
+    if (cardsOnly && o.xo) return false;
+    if (extrasOnly && !o.xo) return false;
     for (const t of tokens) if (!o.nl.includes(t) && !o.tl.includes(t) && !o.xl.includes(t)) return false;
     if (name && !o.nl.includes(name)) return false;
     if (text && !o.xl.includes(text)) return false;
@@ -334,6 +340,7 @@ export function inDeck(deck, p) {
 }
 
 export function eligibility(deck, p) {
+  if (p.O.xo) return { ok: false, why: 'Collection only' };
   if (!deck.cmd.length) return { ok: false, why: 'No commander yet' };
   const m = deckIdentity(deck);
   if (p.O.im & ~m) return { ok: false, why: 'Outside the colour identity' };
@@ -378,6 +385,7 @@ export function deckStats(deck) {
     if (!p) continue;
     const o = p.O;
     if (p.generic) s.own.generic += e.q; else s.own[getStatus(p.id)] += e.q;
+    if (o.xo) continue;
     for (const t of TYPES) if (o.front.includes(t)) s.types[t] = (s.types[t] || 0) + e.q;
     if (o.isLand) s.lands += e.q;
     else { mvSum += o.mv * e.q; mvN += e.q; s.curve[Math.min(7, Math.floor(o.mv))] += e.q; }

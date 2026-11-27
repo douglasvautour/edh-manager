@@ -1,12 +1,12 @@
 // Service worker: keeps the app working offline and saves card images as you view them.
-const VERSION = 'v2';
+const VERSION = 'v3'; // keep in step with js/version.js
 const SHELL = 'edhm-shell-' + VERSION;
 const IMAGES = 'edhm-images';
 const MAX_IMAGES = 3000;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/browser.js', 'js/cards.js', 'js/convert.js', 'js/data-worker.js', 'js/decks.js',
-  'js/idb.js', 'js/io.js', 'js/pages.js', 'js/settings.js', 'js/store.js', 'js/ui.js',
+  'js/idb.js', 'js/io.js', 'js/pages.js', 'js/settings.js', 'js/store.js', 'js/ui.js', 'js/version.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
 

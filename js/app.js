@@ -4,6 +4,8 @@ import { loadUserState, flush } from './store.js';
 import { loadData, D } from './cards.js';
 import { CardBrowser } from './browser.js';
 import { deckListPage } from './decks.js';
+import { DATA_VERSION } from './convert.js';
+import { APP_VERSION } from './version.js';
 
 const params = new URLSearchParams(location.search);
 const DEV = params.get('dev') === 'sample' ? { bulkUrl: new URL('dev/sample-default-cards.json', location.href).href } : null;
@@ -79,6 +81,13 @@ function startApp() {
   nav.setRoot('db', db.page);
   nav.setRoot('decks', deckListPage());
   nav.show('db');
+  if ((D.meta.version || 1) < DATA_VERSION) {
+    const banner = h('div', { class: 'update-banner' },
+      h('span', { class: 'grow' }, 'New in version ' + APP_VERSION + ': tokens, emblems and art cards can be tracked. Update your card data to add them.'),
+      h('button', { class: 'btn small primary', onclick: () => { banner.remove(); startDownload(); } }, 'Update'),
+      h('button', { class: 'icon-btn', 'aria-label': 'Later', onclick: () => banner.remove() }, icon('close')));
+    app.prepend(banner);
+  }
 }
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !params.has('nosw')) {

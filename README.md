@@ -18,7 +18,7 @@ On first launch it downloads the card data from Scryfall (use Wi-Fi). After that
 ## Updating the app
 
 When you upload changed files, also change `VERSION` at the top of `sw.js` (for example `v1` → `v2`)
-so phones pick up the new version. Close and reopen the app twice to see it.
+so phones pick up the new version, and set the same number in `js/version.js` (shown at the bottom of Settings). Close and reopen the app twice to see it.
 
 ## Your data
 

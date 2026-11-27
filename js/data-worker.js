@@ -1,6 +1,6 @@
 // Web Worker: downloads Scryfall's "Default Cards" bulk file (every English printing),
 // streams and trims it, then stores the compact result in IndexedDB.
-import { convertCard } from './convert.js';
+import { convertCard, DATA_VERSION } from './convert.js';
 import * as idb from './idb.js';
 
 const API = 'https://api.scryfall.com';
@@ -139,7 +139,7 @@ async function run(msg) {
     try {
       const ids = await fetchCommanderIds();
       if (ids.size > 500) {
-        for (const o of col.oracles) o.cmd = ids.has(o.id) ? 1 : 0;
+        for (const o of col.oracles) o.cmd = !o.xo && ids.has(o.id) ? 1 : 0;
         cmdSource = 'scryfall';
       }
     } catch (e) { console.warn('Commander list failed, using local rule', e); }
@@ -157,7 +157,7 @@ async function run(msg) {
     updated: new Date().toISOString(),
     prints: col.prints.length,
     oracles: col.oracles.length,
-    chunks, cmdSource, mode, version: 1,
+    chunks, cmdSource, mode, version: DATA_VERSION,
   };
   await idb.putMany(entries, oldKeys);
   self.postMessage({ type: 'done', prints: col.prints.length });
