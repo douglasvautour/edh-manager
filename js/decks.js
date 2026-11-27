@@ -10,6 +10,7 @@ import { openCardDetail, openActionSheet } from './pages.js';
 import { openSettings } from './settings.js';
 import { parseAny, resolveEntries, deckText } from './io.js';
 import { openPlaytest } from './playtest.js';
+import { deckCombosPanel, edhrecCommanderUrl } from './combos.js';
 
 // ---------- Deck operations (all undoable) ----------
 const touch = d => { d.updated = Date.now(); };
@@ -73,7 +74,7 @@ export function removeCommander(deckId, slot) {
   });
   toast(`Removed ${p ? displayName(p) : 'commander'}`);
 }
-function createDeck(name, cmd = [], cards = []) {
+export function createDeck(name, cmd = [], cards = []) {
   const d = { id: newDeckId(), name, cmd, cards, created: Date.now(), updated: Date.now() };
   act(`Created deck ${name}`, { decks: [d.id] }, () => { user.decks.unshift(d); });
   return d;
@@ -129,12 +130,14 @@ export function openDeck(deckId, focusName = false) {
 
   let browser;
   const header = h('div', { class: 'deck-header' });
+  const combosPanel = deckCombosPanel(deckId);
   const renderHeader = () => {
     const d = getDeck(deckId);
     if (!d) { nav.pop(); return; }
     if (document.activeElement !== nameInput) nameInput.value = d.name;
     clear(header);
-    header.append(statsPanel(d), commanderArea(d), basicsRow(d));
+    header.append(statsPanel(d), combosPanel, commanderArea(d), basicsRow(d));
+    combosPanel.refresh();
   };
   browser = new CardBrowser({
     deckId, back: () => nav.pop(), cls: 'deck-browser',
@@ -237,12 +240,14 @@ function openBasics(deckId) {
   }, { onClose: () => unsub && unsub() });
 }
 
-function openCommanderPicker(deckId, slot) {
+export function openCommanderPicker(deckId, slot, needMask = 0) {
   const d = getDeck(deckId);
   const first = slot === 1 ? getPrint(d.cmd[0]) : null;
   const lock = first
     ? { label: `Pairs with ${displayName(first)}`, oracle: o => partnerOK(first.O, o) && o.lg !== 'banned' }
-    : { label: 'Can be your commander', oracle: o => !!o.cmd };
+    : needMask
+      ? { label: `Commander with ${maskToStr(needMask)} in its colours`, oracle: o => !!o.cmd && (o.im & needMask) === needMask }
+      : { label: 'Can be your commander', oracle: o => !!o.cmd };
   const browser = new CardBrowser({
     title: first ? `Choose ${partnerLabel(first.O)}` : 'Choose commander',
     back: () => nav.pop(), lock, pickLabel: 'Choose as commander',
@@ -254,7 +259,9 @@ function openCommanderPicker(deckId, slot) {
 function deckMenu(deckId) {
   openSheet((body, s) => {
     const d = getDeck(deckId);
+    const cmdO = deckCommanders(d).map(p => p.O);
     body.append(h('h2', { class: 'sheet-title' }, d.name),
+      cmdO.length ? h('a', { class: 'btn block', href: edhrecCommanderUrl(cmdO), target: '_blank', rel: 'noopener', onclick: () => s.close() }, 'View commander on EDHREC ', icon('external')) : null,
       h('button', { class: 'btn block', onclick: async () => { s.close(); await shareOrDownload(fileName(d.name) + '.txt', deckText(d)); } }, 'Export deck list'),
       h('button', { class: 'btn block', onclick: async () => { s.close(); try { await navigator.clipboard.writeText(deckText(d)); toast('Deck list copied', false); } catch { toast('Couldn’t copy', false); } } }, 'Copy deck list'),
       h('button', { class: 'btn block', onclick: () => { s.close(); const c = JSON.parse(JSON.stringify(d)); createDeck(d.name + ' (copy)', c.cmd, c.cards); toast('Deck duplicated'); } }, 'Duplicate deck'),

@@ -40,7 +40,7 @@ export class CardBrowser {
       el: this.el,
       onShow: () => { this.visible = true; if (this.dirty) this.refresh(true); else requestAnimationFrame(() => this.layout()); },
       onHide: () => { this.visible = false; },
-      destroy: () => { this.unsub(); this.ro && this.ro.disconnect(); },
+      destroy: () => { this.unsub(); this.ro && this.ro.disconnect(); this.ro2 && this.ro2.disconnect(); },
     };
   }
 
@@ -81,6 +81,8 @@ export class CardBrowser {
     this.scroller.addEventListener('scroll', () => this.schedule(), { passive: true });
     this.ro = new ResizeObserver(() => { if (this.visible !== false) this.layout(); });
     this.ro.observe(this.scroller);
+    this.ro2 = new ResizeObserver(() => this.schedule());
+    this.ro2.observe(this.headerSlot);
     this.bindGestures();
   }
 

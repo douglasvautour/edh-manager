@@ -8,6 +8,7 @@ import { state as user, on, getStatus, setStatus, STATUS_LABEL, getDeck } from '
 import { addToDeck, removeFromDeck, setQty, removeCommander } from './decks.js';
 import { LANG_NAMES } from './io.js';
 import { EXTRA_KINDS } from './convert.js';
+import { cardCombosSection, edhrecCardUrl } from './combos.js';
 export { openSettings } from './settings.js';
 
 const RARITY_NAME = Object.fromEntries(RARITIES);
@@ -18,6 +19,7 @@ export function openCardDetail({ list, index, deckId }) {
   let i = index;
   let override = null; // another printing chosen from "Other printings"
   let back = false;
+  let comboEl = null, comboFor = null;
   const pos = h('span', { class: 'detail-pos' });
   const content = h('div', { class: 'detail-content' });
   const scroller = h('div', { class: 'scroller detail-scroll' }, content);
@@ -61,7 +63,8 @@ export function openCardDetail({ list, index, deckId }) {
     content.append(h('div', { class: 'detail-actions' },
       o.xo ? null : h('button', { class: 'btn primary', onclick: () => openActionSheet(p, { deckId, list, index: i, fromDetail: true }) }, 'Add to deck…'),
       !p.generic ? h('a', { class: 'btn', href: gathererUrl(p), target: '_blank', rel: 'noopener' }, 'Gatherer ', icon('external')) : null,
-      !p.generic ? h('a', { class: 'btn', href: scryfallUrl(p), target: '_blank', rel: 'noopener' }, 'Scryfall ', icon('external')) : null));
+      !p.generic ? h('a', { class: 'btn', href: scryfallUrl(p), target: '_blank', rel: 'noopener' }, 'Scryfall ', icon('external')) : null,
+      !p.generic && !o.xo ? h('a', { class: 'btn', href: edhrecCardUrl(o), target: '_blank', rel: 'noopener' }, 'EDHREC ', icon('external')) : null));
 
     // Oracle text
     const faces = o.fs || [o];
@@ -98,6 +101,11 @@ export function openCardDetail({ list, index, deckId }) {
       row('Can be your commander', o.cmd ? 'Yes' : 'No');
     }
     content.append(h('table', { class: 'info-table' }, h('tbody', null, rows)));
+
+    // Combos (Commander Spellbook) — kept while the same card is shown, refreshed for status changes
+    if (comboFor !== o.id) { comboEl = cardCombosSection(p); comboFor = o.id; }
+    else if (comboEl && comboEl.rerender) comboEl.rerender();
+    if (comboEl) content.append(comboEl);
 
     // Other printings
     if (!p.generic) {
