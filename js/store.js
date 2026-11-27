@@ -80,7 +80,7 @@ export function act(label, scope, fn, opts = {}) {
     if (state.history.length > HISTORY_MAX) state.history.length = HISTORY_MAX;
   }
   markDirty('collection', 'decks', 'history');
-  emit({ type: 'change', label });
+  emit({ type: 'change', label, kind: opts.kind || null });
 }
 
 function deckJSON(id) {
@@ -123,7 +123,7 @@ export function getStatus(id) { return state.collection.get(id) || 'n'; }
 export function setStatusRaw(id, s) { if (s === 'c' || s === 'w') state.collection.set(id, s); else state.collection.delete(id); }
 export function setStatus(id, s, name) {
   if (getStatus(id) === s) return;
-  act(`${name || 'Card'} → ${STATUS_LABEL[s]}`, { ids: [id] }, () => setStatusRaw(id, s));
+  act(`${name || 'Card'} → ${STATUS_LABEL[s]}`, { ids: [id] }, () => setStatusRaw(id, s), { kind: 'status' });
 }
 export function nextStatus(s) { return s === 'n' ? 'c' : s === 'c' ? 'w' : 'n'; }
 

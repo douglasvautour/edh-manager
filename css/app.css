@@ -352,3 +352,4 @@ textarea:disabled { opacity: .5; }
   padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); pointer-events: none;
 }
 .update-banner { display: flex; align-items: center; gap: 8px; padding: calc(8px + var(--safe-t)) 12px 8px; background: #eef3ff; font-size: 14px; flex: none; }
+.refresh-hint { font-size: 14px; padding: 4px 0; white-space: nowrap; }

@@ -21,7 +21,17 @@ export class CardBrowser {
     this.cols = 2; this.rowH = 300;
     this.build();
     this.dirty = true;
-    this.unsub = on(() => { this.dirty = true; if (this.visible) this.refresh(true); });
+    this.unsub = on(d => {
+      // Changing a card's status updates it in place; the list itself only re-filters on the next
+      // search, filter or sort change (or "Refresh list"), so a card can be tapped on to Wishlist.
+      if (d && d.kind === 'status' && !this.dirty) {
+        this.statusChanged = true; this.ver++;
+        this.updateRefreshHint();
+        if (this.visible) this.render();
+        return;
+      }
+      this.dirty = true; if (this.visible) this.refresh(true);
+    });
   }
 
   // ---- page lifecycle (used by nav) ----
@@ -58,10 +68,11 @@ export class CardBrowser {
     }
     this.chipsEl = h('div', { class: 'active-chips' });
     this.countEl = h('div', { class: 'result-count' });
+    this.refreshHint = h('button', { class: 'text-btn small refresh-hint', hidden: true, onclick: () => this.refresh(true) }, 'Refresh list');
     this.headerSlot = h('div', { class: 'browser-header' });
     this.grid = h('div', { class: 'grid' });
     this.scroller = h('div', { class: 'scroller' }, this.headerSlot,
-      h('div', { class: 'list-bar' }, this.scopeEl, this.countEl), this.grid);
+      h('div', { class: 'list-bar' }, this.scopeEl, this.refreshHint, this.countEl), this.grid);
     this.el = h('section', { class: 'browser' + (o.cls ? ' ' + o.cls : '') },
       topBar({ back: o.back, title: o.title, titleEl: o.titleEl, right }),
       h('div', { class: 'search-row' }, h('label', { class: 'search-box' }, icon('search'), this.input)),
@@ -86,8 +97,14 @@ export class CardBrowser {
     return 'all';
   }
 
+  updateRefreshHint() {
+    this.refreshHint.hidden = !(this.statusChanged && this.st.f.status.length);
+  }
+
   refresh(keepScroll = false) {
     this.dirty = false;
+    this.statusChanged = false;
+    this.updateRefreshHint();
     const top = this.scroller.scrollTop;
     this.items = runQuery(this.source(), this.st, this.o.lock);
     this.ver++;
