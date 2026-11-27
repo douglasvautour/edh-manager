@@ -10,7 +10,7 @@ import { openCardDetail, openActionSheet } from './pages.js';
 import { openSettings } from './settings.js';
 import { parseAny, resolveEntries, deckText } from './io.js';
 import { openPlaytest } from './playtest.js';
-import { deckCombosPanel, edhrecCommanderUrl } from './combos.js';
+import { edhrecCommanderUrl } from './edhrec.js';
 
 // ---------- Deck operations (all undoable) ----------
 const touch = d => { d.updated = Date.now(); };
@@ -130,14 +130,12 @@ export function openDeck(deckId, focusName = false) {
 
   let browser;
   const header = h('div', { class: 'deck-header' });
-  const combosPanel = deckCombosPanel(deckId);
   const renderHeader = () => {
     const d = getDeck(deckId);
     if (!d) { nav.pop(); return; }
     if (document.activeElement !== nameInput) nameInput.value = d.name;
     clear(header);
-    header.append(statsPanel(d), combosPanel, commanderArea(d), basicsRow(d));
-    combosPanel.refresh();
+    header.append(statsPanel(d), commanderArea(d), basicsRow(d));
   };
   browser = new CardBrowser({
     deckId, back: () => nav.pop(), cls: 'deck-browser',

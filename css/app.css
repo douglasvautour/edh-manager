@@ -379,36 +379,3 @@ textarea:disabled { opacity: .5; }
 .pt-bar .icon svg { width: 20px; height: 20px; }
 @media (min-width: 700px) { .pt-hand { grid-template-columns: repeat(7, 1fr); } .pt-cmd-row { grid-template-columns: repeat(7, 1fr); } }
 
-/* Combos */
-.combos-section { max-width: 560px; margin: 0 auto; }
-.combo { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 0 0 12px; }
-.combo.ready { border-color: #9fd1b0; box-shadow: inset 4px 0 0 var(--own); }
-.combo-head { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
-.results { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
-.result { background: var(--soft); border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 600; }
-.pieces { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
-.piece { flex: none; width: 96px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; -webkit-touch-callout: none; }
-.piece-btn { padding: 0; display: block; }
-.piece-img { position: relative; width: 96px; height: 134px; border-radius: 5px; overflow: hidden; background: var(--soft); display: flex; align-items: center; justify-content: center; text-align: center; border: 1px solid var(--line); }
-.piece-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-.piece-img .tile-fallback { font-size: 12px; padding: 6px; }
-.piece.this .piece-img { border: 2px solid var(--accent); }
-.piece-name { font-size: 12px; line-height: 1.25; max-height: 30px; overflow: hidden; }
-.piece .st { font-size: 10px; padding: 2px 7px; min-height: 20px; }
-.piece-note { font-size: 11px; }
-.piece-add { min-height: 28px !important; font-size: 13px !important; }
-.this-tag { font-size: 10px; font-weight: 700; color: var(--accent); }
-.ready-line { color: var(--own); font-weight: 600; font-size: 14px; margin: 8px 0 4px; display: flex; gap: 4px; align-items: center; }
-.ready-line .icon svg { width: 16px; height: 16px; }
-.missing-line { color: var(--wish); font-weight: 600; font-size: 14px; margin: 8px 0 4px; }
-.combo-how { font-size: 14px; margin: 4px 0 8px; }
-.combo-how summary { color: var(--accent); cursor: pointer; padding: 4px 0; }
-.combo-how p { margin: 4px 0; }
-.combo-how ol { margin: 6px 0; padding-left: 20px; } .combo-how li { margin: 3px 0; }
-.combo-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.combo-actions .btn { flex: 1; white-space: nowrap; font-size: 14px; min-height: 38px; padding: 0 10px; }
-.attrib { font-size: 12px; color: var(--muted); text-align: center; margin: 4px 0 20px; }
-.text-btn.inline { padding: 0; font-size: 12px; }
-.combo-filter { margin: 4px 0 12px; }
-.deck-combos { border: 1px solid var(--line); border-radius: 12px; padding: 4px 10px; margin: 8px 0 4px; }
-.deck-combos > summary { font-weight: 600; color: var(--text); padding: 8px 0; }
