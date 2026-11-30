@@ -214,6 +214,6 @@ export function deckText(deck) {
 export function backupJSON() {
   return JSON.stringify({
     app: 'EDH Manager', version: 1, exported: new Date().toISOString(),
-    collection: Object.fromEntries(user.collection), decks: user.decks, extra: user.extra, settings: user.settings,
+    collection: Object.fromEntries(user.collection), decks: user.decks, extra: user.extra, settings: user.settings, games: user.games,
   });
 }

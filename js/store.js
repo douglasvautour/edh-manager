@@ -7,6 +7,8 @@ export const state = {
   extra: { oracles: [], prints: [] }, // printings fetched one at a time (other languages)
   settings: {},
   history: [],           // newest first, max 10
+  game: null,            // the game in progress (life counter)
+  games: [],             // finished games saved to decks
 };
 
 const HISTORY_MAX = 10;
@@ -15,13 +17,15 @@ export function on(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 export function emit(detail) { for (const fn of [...listeners]) { try { fn(detail); } catch (e) { console.error(e); } } }
 
 export async function loadUserState() {
-  const [col, decks, extra, settings, history] = await idb.getMany(
-    ['user:collection', 'user:decks', 'user:extra', 'user:settings', 'user:history']);
+  const [col, decks, extra, settings, history, game, games] = await idb.getMany(
+    ['user:collection', 'user:decks', 'user:extra', 'user:settings', 'user:history', 'user:game', 'user:games']);
   state.collection = new Map(Object.entries(col || {}));
   state.decks = decks || [];
   state.extra = extra || { oracles: [], prints: [] };
   state.settings = settings || {};
   state.history = history || [];
+  state.game = game || null;
+  state.games = games || [];
 }
 
 const dirty = new Set();

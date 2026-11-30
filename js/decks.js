@@ -11,6 +11,7 @@ import { openSettings } from './settings.js';
 import { parseAny, resolveEntries, deckText } from './io.js';
 import { openPlaytest } from './playtest.js';
 import { edhrecCommanderUrl } from './edhrec.js';
+import { deckGamesPanel, playDeck } from './game.js';
 
 // ---------- Deck operations (all undoable) ----------
 const touch = d => { d.updated = Date.now(); };
@@ -135,7 +136,7 @@ export function openDeck(deckId, focusName = false) {
     if (!d) { nav.pop(); return; }
     if (document.activeElement !== nameInput) nameInput.value = d.name;
     clear(header);
-    header.append(statsPanel(d), commanderArea(d), basicsRow(d));
+    header.append(statsPanel(d), deckGamesPanel(deckId, () => playDeck(deckId)), commanderArea(d), basicsRow(d));
   };
   browser = new CardBrowser({
     deckId, back: () => nav.pop(), cls: 'deck-browser',

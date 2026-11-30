@@ -97,6 +97,7 @@ async function doRestore() {
   act('Restored backup', { all: true }, () => {
     user.collection = new Map(Object.entries(data.collection || {}));
     user.decks = data.decks || [];
+    if (data.games) { user.games = data.games; markDirty('games'); }
     if (data.extra) {
       const have = new Set(user.extra.prints.map(p => p.id));
       for (const p of data.extra.prints || []) if (!have.has(p.id)) user.extra.prints.push(p);

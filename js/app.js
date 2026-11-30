@@ -4,6 +4,7 @@ import { loadUserState, flush } from './store.js';
 import { loadData, D } from './cards.js';
 import { CardBrowser } from './browser.js';
 import { deckListPage } from './decks.js';
+import { gamePage } from './game.js';
 import { DATA_VERSION } from './convert.js';
 import { APP_VERSION } from './version.js';
 
@@ -72,14 +73,17 @@ export function startDownload() {
 function startApp() {
   const dbTab = h('div', { class: 'tab', id: 'tab-db' });
   const deckTab = h('div', { class: 'tab', id: 'tab-decks', hidden: true });
+  const gameTab = h('div', { class: 'tab', id: 'tab-game', hidden: true });
   const tabbar = h('nav', { class: 'tabbar' },
     h('button', { dataset: { tab: 'db' }, onclick: () => nav.show('db') }, icon('cards'), h('span', null, 'Cards')),
-    h('button', { dataset: { tab: 'decks' }, onclick: () => nav.show('decks') }, icon('decks'), h('span', null, 'Decks')));
-  clear(app).append(h('div', { class: 'tabs' }, dbTab, deckTab), tabbar);
-  nav.init({ db: dbTab, decks: deckTab });
+    h('button', { dataset: { tab: 'decks' }, onclick: () => nav.show('decks') }, icon('decks'), h('span', null, 'Decks')),
+    h('button', { dataset: { tab: 'game' }, onclick: () => nav.show('game') }, icon('game'), h('span', null, 'Game')));
+  clear(app).append(h('div', { class: 'tabs' }, dbTab, deckTab, gameTab), tabbar);
+  nav.init({ db: dbTab, decks: deckTab, game: gameTab });
   const db = new CardBrowser({ title: 'Cards', settings: true });
   nav.setRoot('db', db.page);
   nav.setRoot('decks', deckListPage());
+  nav.setRoot('game', gamePage());
   nav.show('db');
   if ((D.meta.version || 1) < DATA_VERSION) {
     const banner = h('div', { class: 'update-banner' },
