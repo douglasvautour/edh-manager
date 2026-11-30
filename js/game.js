@@ -114,6 +114,12 @@ async function keepAwake() { try { if (navigator.wakeLock && !wake) { wake = awa
 function releaseWake() { if (wake) { wake.release().catch(() => {}); wake = null; } }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && document.getElementById('app').classList.contains('in-game')) keepAwake(); });
 
+// No pinch or double-tap zoom while a game is on screen (Safari)
+const inGame = () => document.getElementById('app').classList.contains('in-game');
+['gesturestart', 'gesturechange'].forEach(ev => document.addEventListener(ev, e => { if (inGame()) e.preventDefault(); }, { passive: false }));
+document.addEventListener('dblclick', e => { if (inGame()) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchend', (() => { let last = 0; return e => { if (!inGame() || !e.target.closest('.zone, .step')) return; const now = Date.now(); if (now - last < 350) e.preventDefault(); last = now; }; })(), { passive: false });
+
 // ---------- Setup ----------
 function buildSetup(presetDeck, onStart) {
   const last = user.settings.lastSetup || {};
@@ -432,29 +438,81 @@ function bindHold(el, fn, delay = 500) {
 export function deckGamesPanel(deckId, onPlay) {
   const games = user.games.filter(x => x.deckId === deckId);
   const wins = games.filter(x => x.win).length;
-  const avgPlace = games.length ? games.reduce((a, x) => a + x.place, 0) / games.length : 0;
-  const avgMin = games.length ? Math.round(games.reduce((a, x) => a + (x.minutes || 0), 0) / games.length) : 0;
+  const placed = games.filter(x => x.place);
+  const timed = games.filter(x => x.minutes);
+  const avgPlace = placed.length ? placed.reduce((a, x) => a + x.place, 0) / placed.length : 0;
+  const avgMin = timed.length ? Math.round(timed.reduce((a, x) => a + x.minutes, 0) / timed.length) : 0;
   const winCauses = {};
   games.filter(x => x.win && x.cause).forEach(x => { winCauses[x.cause] = (winCauses[x.cause] || 0) + 1; });
   const tile = (v, k) => h('div', { class: 'stat-tile' }, h('span', { class: 'stat-v' }, v), h('span', { class: 'stat-k' }, k));
-  const recent = h('details', { class: 'stats-more' }, h('summary', null, 'Recent games'));
-  for (const x of games.slice(0, 20)) {
-    recent.append(h('div', { class: 'game-row' },
-      h('span', { class: 'grow' }, h('strong', null, ordinal(x.place)), ` of ${x.players}`, x.cause ? ` · ${x.cause}` : '',
-        h('small', null, `${new Date(x.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · ${x.minutes} min${x.notes ? ' · ' + x.notes : ''}`)),
-      h('button', { class: 'icon-btn', 'aria-label': 'Delete this game', onclick: async () => {
-        if (await confirmSheet('Delete this game from the statistics?', 'Delete', true)) {
-          user.games = user.games.filter(y => y.id !== x.id); markDirty('games'); emit({ type: 'games' });
-        }
-      } }, icon('close'))));
+  const recent = h('details', { class: 'stats-more' }, h('summary', null, `Recent games (${games.length})`));
+  for (const x of games.slice(0, 30)) {
+    const result = x.place ? h('span', null, h('strong', null, ordinal(x.place)), ` of ${x.players}`) : h('strong', null, x.win ? 'Won' : 'Lost');
+    const when = new Date(x.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    recent.append(h('button', { class: 'game-row', onclick: () => openGameForm(deckId, x) },
+      h('span', { class: 'grow' }, result, x.cause ? ` · ${x.cause}` : '',
+        h('small', null, [when, x.minutes ? `${x.minutes} min` : null, x.manual ? 'added by hand' : null, x.notes || null].filter(Boolean).join(' · '))),
+      icon('chevron')));
   }
   return h('div', { class: 'stats games-panel' },
-    h('div', { class: 'games-head' }, h('strong', { class: 'grow' }, 'Games'), h('button', { class: 'btn small primary', onclick: onPlay }, 'Play this deck')),
+    h('div', { class: 'games-head' }, h('strong', { class: 'grow' }, 'Games'),
+      h('button', { class: 'btn small', onclick: () => openGameForm(deckId) }, 'Add result'),
+      h('button', { class: 'btn small primary', onclick: onPlay }, 'Play this deck')),
     games.length ? [
       h('div', { class: 'stat-tiles' }, tile(String(games.length), 'Played'), tile(String(wins), 'Wins'),
-        tile(Math.round(wins / games.length * 100) + '%', 'Win rate'), tile(avgPlace.toFixed(1), 'Avg finish')),
+        tile(Math.round(wins / games.length * 100) + '%', 'Win rate'), tile(placed.length ? avgPlace.toFixed(1) : '–', 'Avg finish')),
       Object.keys(winCauses).length ? h('div', { class: 'stat-line' }, h('strong', null, 'Wins by '), Object.entries(winCauses).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c} ${n}`).join(' · ')) : null,
-      h('div', { class: 'stat-line' }, h('strong', null, 'Average game '), `${avgMin} min`),
+      timed.length ? h('div', { class: 'stat-line' }, h('strong', null, 'Average game '), `${avgMin} min`) : null,
       recent,
-    ] : h('p', { class: 'muted small' }, 'No games yet. Tap “Play this deck” to start one.'));
+    ] : h('p', { class: 'muted small' }, 'No games yet. Tap “Play this deck” to use the life counter, or “Add result” for a game you tracked somewhere else.'));
+}
+
+// Add or edit a game result by hand (e.g. a game tracked with someone else's life counter)
+export function openGameForm(deckId, existing) {
+  const deck = getDeck(deckId);
+  const today = new Date();
+  const x = existing ? { ...existing } : {
+    id: 'm' + Date.now().toString(36), deckId, date: today.getTime(), minutes: null,
+    players: (user.settings.lastSetup && user.settings.lastSetup.count) || 4, place: 1, win: true, cause: null, notes: '', manual: true,
+  };
+  const toInput = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  openSheet((b, s) => {
+    const render = () => {
+      clear(b);
+      b.classList.add('form-sheet');
+      const places = [];
+      for (let k = 2; k <= x.players; k++) places.push([k, ordinal(k)]);
+      places.push([0, 'Not sure']);
+      b.append(h('h2', { class: 'sheet-title' }, existing ? 'Edit game' : `Add a game · ${deck ? deck.name : ''}`),
+        h('label', { class: 'field' }, h('span', null, 'Date'), h('input', { type: 'date', value: toInput(x.date), max: toInput(Date.now()), onchange: e => {
+          const [yy, mm, dd] = e.target.value.split('-').map(Number); if (yy) x.date = new Date(yy, mm - 1, dd, 12).getTime();
+        } })),
+        h('h3', { class: 'section-title' }, 'Result'),
+        segmented([[true, 'Won'], [false, 'Lost']], x.win, v => { x.win = v; x.place = v ? 1 : null; render(); }),
+        h('h3', { class: 'section-title' }, 'Players'),
+        segmented([[2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']], x.players, v => { x.players = v; if (x.place && x.place > v) x.place = null; render(); }),
+        x.win ? null : h('h3', { class: 'section-title' }, 'Where did you finish?'),
+        x.win ? null : segmented(places, x.place || 0, v => { x.place = v || null; }, 'small wrap'),
+        h('h3', { class: 'section-title' }, x.win ? 'How did you win?' : 'How did the game end for you?'),
+        h('div', { class: 'chips' }, END_CAUSES.map(c => chip(c, x.cause === c, () => { x.cause = x.cause === c ? null : c; render(); }))),
+        h('label', { class: 'field' }, h('span', null, 'Game length in minutes (optional)'),
+          h('input', { type: 'number', inputmode: 'numeric', min: 1, value: x.minutes || '', oninput: e => { x.minutes = parseInt(e.target.value, 10) || null; } })),
+        h('label', { class: 'field' }, h('span', null, 'Notes (optional)'), h('textarea', { rows: 2, oninput: e => { x.notes = e.target.value; } }, x.notes || '')),
+        h('button', { class: 'btn primary block', onclick: () => {
+          if (x.win) x.place = 1;
+          x.notes = (x.notes || '').trim();
+          const i = user.games.findIndex(y => y.id === x.id);
+          if (i >= 0) user.games[i] = x; else { user.games.unshift(x); user.games.sort((p, q) => q.date - p.date); }
+          markDirty('games'); emit({ type: 'games' }); s.close();
+          toast(existing ? 'Game updated' : 'Game added', false);
+        } }, existing ? 'Save changes' : 'Add game'),
+        existing ? h('button', { class: 'btn block danger', onclick: async () => {
+          s.close();
+          if (await confirmSheet('Delete this game from the statistics?', 'Delete', true)) {
+            user.games = user.games.filter(y => y.id !== x.id); markDirty('games'); emit({ type: 'games' }); toast('Game deleted', false);
+          }
+        } }, 'Delete game') : null);
+    };
+    render();
+  }, { tall: true });
 }
