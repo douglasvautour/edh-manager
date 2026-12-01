@@ -155,8 +155,20 @@ export function getPrint(id) {
 }
 
 // ---- Images & links ----
+// Generic basic lands are pictured with their Unfinity full-art printing (when the card data has one).
+const BASIC_ART_SET = 'unf';
+function basicArt(p) {
+  if (p.art !== undefined) return p.art;
+  const oi = D.byName.get(p.O.n.toLowerCase());
+  const prints = oi === undefined ? [] : printsOf(oi).filter(x => x.s === BASIC_ART_SET && !x.l && !x.ni);
+  prints.sort((a, b) => a.cnN - b.cnN || (a.cn < b.cn ? -1 : 1));
+  p.art = prints[0] || null;
+  return p.art;
+}
 export function imageUrl(p, size = 'normal', back = false) {
-  if (!p || p.generic || p.ni) return '';
+  if (!p) return '';
+  if (p.generic) { const a = basicArt(p); return a ? imageUrl(a, size, back) : ''; }
+  if (p.ni) return '';
   const id = p.id;
   return `https://cards.scryfall.io/${size}/${back ? 'back' : 'front'}/${id[0]}/${id[1]}/${id}.jpg`;
 }

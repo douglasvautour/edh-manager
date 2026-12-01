@@ -162,7 +162,7 @@ export class CardBrowser {
     let markInDeck = false;
     if (this.o.deckId && this.st.scope === 'all') { const d = getDeck(this.o.deckId); markInDeck = d && inDeck(d, p); }
     let img;
-    if (p.generic) {
+    if (p.generic && !imageUrl(p)) {
       img = h('div', { class: 'tile-img generic g-' + (p.O.ci || 'C'), style: `height:${this.imgH}px` },
         h('span', { class: 'generic-name' }, p.O.n), h('span', { class: 'generic-sub' }, 'Basic land · any printing'));
     } else {

@@ -90,7 +90,7 @@ export function openPlaytest(deckId) {
 
   const tile = (c, onTap, extra) => {
     const p = c.p;
-    const img = p.generic
+    const img = p.generic && !imageUrl(p)
       ? h('div', { class: 'tile-img generic g-' + (p.O.ci || 'C') }, h('span', { class: 'generic-name' }, p.O.n))
       : h('div', { class: 'tile-img' }, h('span', { class: 'tile-fallback' }, displayName(p)),
           imageUrl(p) ? h('img', { src: imageUrl(p), alt: displayName(p), draggable: false, onerror: e => e.target.remove() }) : null);

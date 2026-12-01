@@ -40,7 +40,7 @@ export function openCardDetail({ list, index, deckId }) {
 
     // Image with swipe left/right to move through the list
     const imgBox = h('div', { class: 'detail-img' });
-    if (p.generic) imgBox.append(h('div', { class: 'tile-img generic big g-' + (o.ci || 'C') }, h('span', { class: 'generic-name' }, o.n), h('span', { class: 'generic-sub' }, 'Basic land · any printing')));
+    if (p.generic && !imageUrl(p, 'large')) imgBox.append(h('div', { class: 'tile-img generic big g-' + (o.ci || 'C') }, h('span', { class: 'generic-name' }, o.n), h('span', { class: 'generic-sub' }, 'Basic land · any printing')));
     else {
       imgBox.append(h('span', { class: 'tile-fallback' }, displayName(p)));
       const src = imageUrl(p, 'large', back);
@@ -173,7 +173,7 @@ export function openActionSheet(p, ctx = {}) {
       clear(body);
       const o = p.O;
       body.append(h('div', { class: 'as-head' },
-        p.generic ? h('div', { class: 'as-thumb generic g-' + (o.ci || 'C') }) : h('div', { class: 'as-thumb' }, imageUrl(p, 'small') ? h('img', { src: imageUrl(p, 'small'), alt: '', onerror: e => e.target.remove() }) : null),
+        p.generic && !imageUrl(p, 'small') ? h('div', { class: 'as-thumb generic g-' + (o.ci || 'C') }) : h('div', { class: 'as-thumb' }, imageUrl(p, 'small') ? h('img', { src: imageUrl(p, 'small'), alt: '', onerror: e => e.target.remove() }) : null),
         h('div', { class: 'grow' },
           h('div', { class: 'as-name' }, displayName(p), ' ', h('span', { class: 'cost' }, renderSymbols(o.mc))),
           h('div', { class: 'muted' }, p.generic ? 'Basic land · any printing' : `${setName(p.s)} · ${p.s.toUpperCase()} ${p.cn}`))));
